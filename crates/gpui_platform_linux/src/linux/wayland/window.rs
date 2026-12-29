@@ -8,7 +8,7 @@ use std::{
 
 use calloop::ping::Ping;
 use futures::channel::oneshot::Receiver;
-use gpui_util::collections::FxHashMap;
+use gpui_util::{ResultExt as _, collections::FxHashMap};
 
 use raw_window_handle as rwh;
 use wayland_backend::client::ObjectId;
@@ -31,7 +31,9 @@ use wayland_protocols::{
 use wayland_protocols_plasma::blur::client::org_kde_kwin_blur;
 use wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_surface_v1;
 
-use crate::linux::wayland::{display::WaylandDisplay, serial::SerialKind};
+use crate::linux::wayland::{
+    display::WaylandDisplay, serial::SerialKind, toplevel_icon::set_toplevel_icon,
+};
 use crate::linux::{
     Globals, ImeInput, Output, PendingActivation, WaylandClientStatePtr, get_window,
 };
@@ -274,6 +276,13 @@ impl WaylandSurfaceState {
         }
         if let Some(app_id) = params.app_id.as_ref() {
             toplevel.set_app_id(app_id.clone());
+        }
+        if let Some((manager, icon)) = globals
+            .toplevel_icon_manager
+            .as_ref()
+            .zip(params.icon.as_deref())
+        {
+            set_toplevel_icon(globals, manager, &toplevel, icon).warn_on_err();
         }
 
         let xdg_parent = parent.as_ref().and_then(|w| w.toplevel());
